@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đuổi Hình Bắt Chữ</title>
+    <!-- Font Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Design System CSS -->
+    <link rel="stylesheet" href="index.css">
+    
+    <!-- Confetti Script -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: var(--color-cloud-mist);
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 1200px;
+            padding: var(--spacing-24);
+            position: relative;
+        }
+
+        .game-card {
+            background-color: var(--color-snow-white);
+            border-radius: var(--radius-large);
+            box-shadow: var(--shadow-sm-2);
+            padding: var(--spacing-40);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* --- Transitions giữa các màn hình --- */
+        .screen {
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        
+        .screen.hidden-screen {
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            top: var(--spacing-24); 
+            left: var(--spacing-24); 
+            right: var(--spacing-24);
+            transform: scale(0.95);
+        }
+
+        .screen.active-screen {
+            opacity: 1;
+            position: relative;
+            transform: scale(1);
+            top: 0;
+            left: 0;
+        }
+
+        /* --- Màn Chào (Welcome Screen) --- */
+        .welcome-blobs {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+            z-index: 0;
+            pointer-events: none;
+        }
+        
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.5;
+            animation: floatWelcome 10s ease-in-out infinite;
+        }
+        
+        .blob-1 { width: 400px; height: 400px; background: var(--color-lavender-glow); top: -100px; right: -50px; animation-delay: 0s; }
+        .blob-2 { width: 500px; height: 500px; background: var(--color-skybound-blue); bottom: -150px; left: -100px; animation-delay: -5s; }
+        
+        @keyframes floatWelcome {
+            0% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(30px) scale(1.1); }
+            100% { transform: translateY(0px) scale(1); }
+        }
+
+        .welcome-content {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 600px;
+        }
+
+        .btn-start {
+            font-size: var(--text-display-sm);
+            padding: 20px 80px;
+            border-radius: 50px;
+            background: linear-gradient(135deg, var(--color-action-blue), var(--color-skybound-blue));
+            color: white;
+            font-weight: var(--font-weight-bold);
+            box-shadow: var(--shadow-sm-2);
+            transition: all 0.3s ease;
+            margin-top: var(--spacing-24);
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: var(--shadow-sm-3);
+        }
+
+        /* --- Khung chiếu hình ảnh --- */
+        .image-projection {
+            background-color: var(--color-snow-white);
+            border-radius: var(--radius-cards);
+            height: 460px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: var(--spacing-24);
+            border: 2px solid var(--color-outline-gray);
+            overflow: hidden;
+            box-shadow: inset 0px 4px 10px rgba(71, 103, 136, 0.05);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .image-projection img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background-color: var(--color-pale-gray);
+        }
+
+        /* --- Gợi ý (Hint) --- */
+        .hint-section {
+            margin-bottom: var(--spacing-32);
+            min-height: 48px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hint-text {
+            color: var(--color-sunset-gold);
+            font-weight: var(--font-weight-bold);
+            font-size: var(--text-heading);
+            margin-top: var(--spacing-16);
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        /* --- Khu vực nhập chữ --- */
+        .letter-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: var(--spacing-32);
+        }
+
+        .word-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .letter-box {
+            width: 56px;
+            height: 68px;
+            font-size: 32px;
+            font-weight: var(--font-weight-bold);
+            text-align: center;
+            border: 2px solid var(--color-platinum-tint);
+            border-radius: var(--radius-md);
+            color: var(--color-midnight-indigo);
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+            background-color: var(--color-snow-white);
+            font-family: inherit;
+        }
+
+        .letter-box:focus {
+            outline: none;
+            border-color: var(--color-action-blue);
+            box-shadow: 0 0 0 3px rgba(0, 107, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* --- Animation Đặc sắc khi ĐÚNG --- */
+        .letter-box.correct {
+            border-color: #10B981;
+            animation: popCorrect 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popCorrect {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); background-color: var(--color-snow-white); color: var(--color-midnight-indigo); }
+            40% { transform: scale(1.2) translateY(-10px); background-color: #34D399; color: white; box-shadow: 0 0 20px 5px rgba(16, 185, 129, 0.2); border-color: #34D399; }
+            100% { transform: scale(1.05); background-color: #10B981; color: white; border-color: #047857; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* --- Animation Đặc sắc khi SAI --- */
+        .letter-box.wrong {
+            animation: shakeWrong 0.5s ease-in-out forwards;
+        }
+
+        @keyframes shakeWrong {
+            0% { transform: translateX(0); border-color: var(--color-platinum-tint); }
+            20% { transform: translateX(-6px) rotate(-5deg); background-color: #EF4444; color: white; border-color: #EF4444; }
+            40% { transform: translateX(6px) rotate(5deg); }
+            60% { transform: translateX(-6px) rotate(-5deg); }
+            80% { transform: translateX(6px) rotate(5deg); background-color: #FEF2F2; color: #B91C1C; border-color: #EF4444; }
+            100% { transform: translateX(0) rotate(0); background-color: #FEF2F2; color: #B91C1C; border-color: #EF4444; }
+        }
+        
+        .word-space {
+            width: 12px;
+            height: 68px;
+        }
+
+        /* Rung cả container khi sai */
+        .shake {
+            animation: containerShake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes containerShake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .feedback {
+            font-size: var(--text-heading);
+            font-weight: var(--font-weight-bold);
+            min-height: 36px;
+            margin-bottom: var(--spacing-24);
+        }
+
+        .feedback.correct { 
+            color: #10B981; 
+            animation: bounceIn 0.8s;
+        }
+        
+        .feedback.wrong { 
+            color: #EF4444; 
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes bounceIn {
+            0% { opacity: 0; transform: scale(0.3); }
+            50% { opacity: 1; transform: scale(1.1); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-24);
+        }
+
+        .score-badge {
+            background-color: var(--color-pale-gray);
+            color: var(--color-glacier-blue);
+            padding: 8px 16px;
+            border-radius: var(--radius-badges);
+            font-weight: var(--font-weight-bold);
+            font-size: var(--text-body-lg);
+        }
+        
+        .btn-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--color-action-blue);
+            font-weight: var(--font-weight-semibold);
+            padding: 10px 20px;
+            border-radius: var(--radius-buttons);
+            transition: background-color 0.2s;
+            font-size: var(--text-body-lg);
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn-hint:hover {
+            background-color: var(--color-pale-gray);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- End Screen Animations --- */
+        .trophy-icon {
+            font-size: 100px;
+            margin-bottom: var(--spacing-16);
+            animation: bounceTrophy 2s infinite ease-in-out;
+            filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.6));
+        }
+
+        @keyframes bounceTrophy {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-15px) scale(1.05); filter: drop-shadow(0 0 40px rgba(255, 215, 0, 0.9)); }
+        }
+
+        .congrats-title {
+            background: linear-gradient(135deg, #FFD700, #FFA500, #FF4500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: var(--text-display-xl);
+            margin-bottom: var(--spacing-16);
+            animation: titlePulse 2s infinite alternate;
+        }
+
+        @keyframes titlePulse {
+            0% { filter: drop-shadow(0 0 2px rgba(255, 215, 0, 0.2)); }
+            100% { filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.8)); }
+        }
+
+        .score-card {
+            background: linear-gradient(135deg, var(--color-snow-white), #fdfbf7);
+            border: 2px solid #FFD700;
+            padding: var(--spacing-24) var(--spacing-48);
+            border-radius: var(--radius-large);
+            box-shadow: 0 10px 30px rgba(255, 215, 0, 0.15);
+            margin-bottom: var(--spacing-40);
+            transform: scale(0);
+            animation: popScore 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            animation-delay: 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        @keyframes popScore {
+            to { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        
+        <!-- Màn Chào (Welcome Screen) -->
+        <div id="welcome-screen" class="game-card screen active-screen">
+            <div class="welcome-blobs">
+                <div class="blob blob-1"></div>
+                <div class="blob blob-2"></div>
+            </div>
+            <div class="welcome-content">
+                <h1 class="text-midnight-indigo font-bold" style="font-size: var(--text-display-xl); margin-bottom: var(--spacing-16); letter-spacing: -0.02em;">ĐUỔI HÌNH BẮT CHỮ</h1>
+                <p class="text-slate-blue" style="font-size: var(--text-display-sm); margin-bottom: var(--spacing-40);">Thử tài tinh mắt - Bắt trọn từng chữ</p>
+                <button id="start-btn" class="btn-start">Bắt Đầu Ngay</button>
+            </div>
+        </div>
+
+        <!-- Màn hình chơi game (Slide) -->
+        <div id="game-screen" class="game-card screen hidden-screen">
+            <div class="game-header">
+                <h1 class="text-midnight-indigo font-bold text-xl" style="font-size: var(--text-display-sm);">ĐUỔI HÌNH BẮT CHỮ</h1>
+                <div id="question-counter" class="score-badge" style="font-size: var(--text-heading);">Câu 1/9</div>
+            </div>
+
+            <!-- Khung chiếu hình ảnh thực tế -->
+            <div class="image-projection">
+                <img id="question-image" src="" alt="Hình ảnh câu đố">
+            </div>
+
+            <!-- Nút bật mí gợi ý -->
+            <div class="hint-section">
+                <button id="hint-btn" class="btn-hint">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.9 1.2 1.5 1.5 2.5"/>
+                        <path d="M9 18h6"/>
+                        <path d="M10 22h4"/>
+                    </svg>
+                    Bật mí gợi ý
+                </button>
+                <div id="hint-text" class="hint-text"></div>
+            </div>
+
+            <!-- Các ô vuông điền chữ -->
+            <div id="letter-container" class="letter-container">
+                <!-- Javascript sẽ render ô vuông tại đây -->
+            </div>
+
+            <div id="feedback" class="feedback"></div>
+
+            <div style="display: flex; justify-content: center; gap: 16px;">
+                <button id="submit-btn" class="btn btn-primary" style="padding: 16px 40px; font-size: var(--text-heading); border-radius: var(--radius-buttons); font-weight: 600; cursor: pointer; border: none; background: var(--color-action-blue); color: white;">Trả lời</button>
+                <button id="next-btn" class="btn btn-primary hidden" style="padding: 16px 40px; font-size: var(--text-heading); border-radius: var(--radius-buttons); font-weight: 600; cursor: pointer; border: none; background: #10B981; color: white;">Câu tiếp theo</button>
+            </div>
+        </div>
+
+        <!-- Màn hình kết thúc -->
+        <div id="end-screen" class="game-card screen hidden-screen" style="border: 4px solid #FFD700; background: radial-gradient(circle at center, #ffffff 0%, #fdfbf7 100%);">
+            <div class="welcome-content">
+                <div class="trophy-icon">🏆</div>
+                <h1 class="congrats-title font-bold">XUẤT SẮC!</h1>
+                
+                <div class="score-card">
+                    <p class="text-slate-blue" style="font-size: var(--text-heading); margin-bottom: 8px;">Số điểm của bạn</p>
+                    <p id="score-text" style="font-size: 56px; font-weight: 800; color: var(--color-midnight-indigo); margin: 0;"></p>
+                </div>
+                
+                <button id="replay-btn" class="btn-start" style="padding: 20px 64px; background: linear-gradient(135deg, #FFD700, #FFA500); color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">Chơi lại từ đầu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { answer: 'CÔNG NGHIỆP HÓA', imageSrc: 'Image/Q1.jpg', hint: 'Quá trình chuyển từ lao động thủ công sang sử dụng máy móc' },
+            { answer: 'HIỆN ĐẠI HÓA', imageSrc: 'Image/Q2.jpg', hint: 'Ứng dụng thành tựu khoa học và công nghệ' },
+            { answer: 'HỘI NHẬP QUỐC TẾ', imageSrc: 'Image/Q3.jpg', hint: 'Việt Nam mở rộng hợp tác với thế giới' },
+            { answer: 'ĐỔI MỚI', imageSrc: 'Image/Q4.jpg', hint: 'Công cuộc được khởi xướng từ năm 1986' },
+            { answer: 'KINH TẾ THỊ TRƯỜNG ĐỊNH HƯỚNG XÃ HỘI CHỦ NGHĨA', imageSrc: 'Image/Q5.jpg', hint: 'Một mô hình kinh tế được xác định rõ tại Đại hội IX' },
+            { answer: 'XUẤT NHẬP KHẨU', imageSrc: 'Image/Q6.jpg', hint: 'Hoạt động mua bán hàng hóa với nước ngoài' },
+            { answer: 'CƠ SỞ HẠ TẦNG', imageSrc: 'Image/Q7.jpg', hint: 'Một trong ba đột phá chiến lược' },
+            { answer: 'NGUỒN NHÂN LỰC', imageSrc: 'Image/Q8.jpg', hint: 'Yếu tố quan trọng đối với công nghiệp hóa, hiện đại hóa' },
+            { answer: 'PHÁT TRIỂN BỀN VỮNG', imageSrc: 'Image/Q9.jpg', hint: 'Phát triển kinh tế phải gắn với bảo vệ môi trường' }
+        ];
+
+        let current = 0;
+        let score = 0;
+
+        const letterContainer = document.getElementById('letter-container');
+        const feedback = document.getElementById('feedback');
+        const submitBtn = document.getElementById('submit-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const hintBtn = document.getElementById('hint-btn');
+        const hintText = document.getElementById('hint-text');
+        const counter = document.getElementById('question-counter');
+        const questionImage = document.getElementById('question-image');
+        
+        // Screens
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            welcomeScreen.classList.remove('active-screen');
+            welcomeScreen.classList.add('hidden-screen');
+            setTimeout(() => {
+                gameScreen.classList.remove('hidden-screen');
+                gameScreen.classList.add('active-screen');
+                loadQuestion();
+            }, 500);
+        });
+
+        // Hàm hỗ trợ loại bỏ dấu tiếng Việt để người chơi nhập không dấu vẫn được chấp nhận
+        function removeVietnameseTones(str) {
+            str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, "a");
+            str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, "e");
+            str = str.replace(/ì|í|ị|ỉ|ĩ/g, "i");
+            str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, "o");
+            str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, "u");
+            str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, "y");
+            str = str.replace(/đ/g, "d");
+            str = str.replace(/À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ/g, "A");
+            str = str.replace(/È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ/g, "E");
+            str = str.replace(/Ì|Í|Ị|Ỉ|Ĩ/g, "I");
+            str = str.replace(/Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ/g, "O");
+            str = str.replace(/Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ/g, "U");
+            str = str.replace(/Ỳ|Ý|Ỵ|Ỷ|Ỹ/g, "Y");
+            str = str.replace(/Đ/g, "D");
+            return str;
+        }
+
+        function loadQuestion() {
+            const q = questions[current];
+            counter.textContent = `Câu ${current + 1}/${questions.length}`;
+            questionImage.src = q.imageSrc; // Hiển thị ảnh thật từ thư mục
+            
+            hintText.style.display = 'none';
+            hintText.textContent = q.hint;
+            
+            feedback.textContent = '';
+            feedback.className = 'feedback';
+            
+            submitBtn.classList.remove('hidden');
+            nextBtn.classList.add('hidden');
+            
+            letterContainer.innerHTML = '';
+            
+            // Chia từ ra để wrap không bị rớt chữ cái giữa chừng
+            const words = q.answer.split(' ');
+            words.forEach((word, wordIdx) => {
+                const wordDiv = document.createElement('div');
+                wordDiv.className = 'word-group';
+                
+                word.split('').forEach((ch) => {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.maxLength = 1;
+                    input.className = 'letter-box';
+                    input.dataset.char = ch;
+                    input.addEventListener('input', handleInput);
+                    input.addEventListener('keydown', handleKeydown);
+                    wordDiv.appendChild(input);
+                });
+                
+                letterContainer.appendChild(wordDiv);
+                
+                // Thêm khoảng trắng giữa các từ
+                if (wordIdx < words.length - 1) {
+                    const spacer = document.createElement('div');
+                    spacer.className = 'word-space';
+                    letterContainer.appendChild(spacer);
+                }
+            });
+            
+            // Tự động focus ô đầu tiên
+            setTimeout(() => {
+                const firstInput = letterContainer.querySelector('input');
+                if (firstInput) firstInput.focus();
+            }, 100);
+        }
+
+        function handleInput(e) {
+            const input = e.target;
+            
+            if (submitBtn.textContent === 'Nhập lại đáp án') {
+                submitBtn.textContent = 'Trả lời';
+                feedback.textContent = '';
+            }
+            
+            // Hỗ trợ bộ gõ tiếng Việt chèn nhiều ký tự lúc đang gõ (composition)
+            if (input.value.length > 1) {
+                input.value = input.value.slice(-1);
+            }
+            
+            if (input.value) {
+                const inputs = Array.from(letterContainer.querySelectorAll('input'));
+                const idx = inputs.indexOf(input);
+                if (idx < inputs.length - 1) {
+                    inputs[idx + 1].focus();
+                }
+            }
+        }
+
+        function handleKeydown(e) {
+            const input = e.target;
+            const inputs = Array.from(letterContainer.querySelectorAll('input'));
+            const idx = inputs.indexOf(input);
+            
+            if (e.key === 'Backspace' && !input.value) {
+                if (idx > 0) {
+                    inputs[idx - 1].focus();
+                    inputs[idx - 1].value = '';
+                }
+            } else if (e.key === 'ArrowLeft') {
+                if (idx > 0) inputs[idx - 1].focus();
+            } else if (e.key === 'ArrowRight') {
+                if (idx < inputs.length - 1) inputs[idx + 1].focus();
+            } else if (e.key === 'Enter') {
+                if (submitBtn.textContent === 'Nhập lại đáp án') {
+                    const allInputs = letterContainer.querySelectorAll('input');
+                    allInputs.forEach(inp => inp.value = '');
+                    submitBtn.textContent = 'Trả lời';
+                    feedback.textContent = '';
+                    if (allInputs.length > 0) allInputs[0].focus();
+                } else {
+                    checkAnswer();
+                }
+            }
+        }
+
+        function checkAnswer() {
+            const inputs = letterContainer.querySelectorAll('input');
+            let isCorrect = true;
+            
+            // Kiểm tra từng ký tự
+            inputs.forEach(input => {
+                const expected = removeVietnameseTones(input.dataset.char.toUpperCase());
+                const actual = removeVietnameseTones((input.value || '').toUpperCase());
+                
+                // Chấp nhận gõ có dấu hoặc không dấu
+                if (actual !== expected && (input.value || '').toUpperCase() !== input.dataset.char.toUpperCase()) {
+                    isCorrect = false;
+                }
+            });
+
+            if (isCorrect) {
+                score++;
+                feedback.textContent = '🎉 Chính xác tuyệt đối!';
+                feedback.className = 'feedback correct';
+                
+                // Hiệu ứng "pop" lần lượt từng chữ cái rất ấn tượng
+                inputs.forEach((inp, idx) => {
+                    inp.classList.remove('wrong');
+                    inp.disabled = true;
+                    // Stagger animation
+                    setTimeout(() => {
+                        inp.classList.add('correct');
+                    }, idx * 60); // Nổ từng chữ cách nhau 60ms
+                });
+                
+                submitBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            } else {
+                feedback.textContent = '❌ Chưa chính xác, hãy thử lại nhé!';
+                feedback.className = 'feedback wrong';
+                
+                // Thêm class wrong cho từng ô để tạo hiệu ứng nhấp nháy đỏ
+                inputs.forEach(inp => {
+                    inp.classList.remove('wrong');
+                    // Xóa và add lại để trigger lại animation nếu bấm sai nhiều lần
+                    void inp.offsetWidth; 
+                    inp.classList.add('wrong');
+                });
+                
+                // Hiệu ứng rung toàn bộ container
+                letterContainer.classList.remove('shake');
+                void letterContainer.offsetWidth;
+                letterContainer.classList.add('shake');
+                
+                // Tự động xóa trạng thái lỗi sau khi animation chạy xong
+                setTimeout(() => {
+                    letterContainer.classList.remove('shake');
+                    inputs.forEach(inp => inp.classList.remove('wrong'));
+                }, 600);
+                
+                submitBtn.textContent = 'Nhập lại đáp án';
+            }
+        }
+
+        submitBtn.addEventListener('click', () => {
+            if (submitBtn.textContent === 'Nhập lại đáp án') {
+                const inputs = letterContainer.querySelectorAll('input');
+                inputs.forEach(input => input.value = '');
+                submitBtn.textContent = 'Trả lời';
+                feedback.textContent = '';
+                if (inputs.length > 0) inputs[0].focus();
+            } else {
+                checkAnswer();
+            }
+        });
+        
+        nextBtn.addEventListener('click', () => {
+            current++;
+            if (current < questions.length) {
+                loadQuestion();
+            } else {
+                gameScreen.classList.remove('active-screen');
+                gameScreen.classList.add('hidden-screen');
+                setTimeout(() => {
+                    endScreen.classList.remove('hidden-screen');
+                    endScreen.classList.add('active-screen');
+                    document.getElementById('score-text').textContent = `${score}/${questions.length}`;
+                    
+                    // Trigger Confetti
+                    if (window.confetti) {
+                        var duration = 3 * 1000;
+                        var animationEnd = Date.now() + duration;
+                        var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+                        function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+                        var interval = setInterval(function() {
+                            var timeLeft = animationEnd - Date.now();
+                            if (timeLeft <= 0) { return clearInterval(interval); }
+                            var particleCount = 50 * (timeLeft / duration);
+                            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                        }, 250);
+                    }
+                }, 500);
+            }
+        });
+        
+        hintBtn.addEventListener('click', () => {
+            hintText.style.display = 'block';
+        });
+        
+        document.getElementById('replay-btn').addEventListener('click', () => {
+            current = 0;
+            score = 0;
+            endScreen.classList.remove('active-screen');
+            endScreen.classList.add('hidden-screen');
+            
+            setTimeout(() => {
+                welcomeScreen.classList.remove('hidden-screen');
+                welcomeScreen.classList.add('active-screen');
+            }, 500);
+        });
+
+    </script>
+</body>
+</html>
